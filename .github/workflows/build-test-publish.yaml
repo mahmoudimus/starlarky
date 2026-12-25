@@ -16,9 +16,7 @@ on:
   pull_request:
 
 permissions:
-  contents: write
-  pull-requests: read
-  id-token: write
+  contents: read
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -34,6 +32,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8  # v6
+        with:
+          persist-credentials: false
 
       - name: Cache GraalVM Home
         uses: actions/cache@8b402f58fbc84540c8b491a91e594a4576fec3d7  # v5
@@ -60,7 +60,7 @@ jobs:
           mkdir -p "$HOST_M2_REPO"
           make test_and_package
         env:
-          GITHUB_TOKEN: ${{ secrets.VERYGOODBOT_CIAPPBUILDER_PAT }}
+          GITHUB_TOKEN: ${{ github.token }}
 
       - name: Upload target directory
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f  # v6
@@ -88,6 +88,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8  # v6
+        with:
+          persist-credentials: false
 
       - name: Infos
         id: infos
@@ -95,7 +97,7 @@ jobs:
         run: |
           VERSION=${TAG##*-v}  # remove everything up to and including -v
           VERSION=${VERSION#v} # remove initial v if it's just v1.2.3
-          echo "VERSION=$VERSION" >> $GITHUB_ENV
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
         env:
           TAG: ${{ github.ref_name }}
 
@@ -117,13 +119,12 @@ jobs:
           overwrite: "true"
 
   attach-assets:
+    permissions:
+      contents: write
     needs: [build, build-py]
     if: ${{ github.ref_type == 'tag' }}
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8  # v6
-
       - name: Download java target directory
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131  # v7
         with:
@@ -139,23 +140,24 @@ jobs:
         run: |
           VERSION=${TAG##*-v}  # remove everything up to and including -v
           VERSION=${VERSION#v} # remove initial v if it's just v1.2.3
-          echo "VERSION=$VERSION" >> $GITHUB_ENV
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
         env:
           TAG: ${{ github.ref_name }}
 
       - name: Add version to distribution
         run: |
-          mv runlarky/target/larky-linux runlarky/target/larky-${VERSION}-linux
+          mv runlarky/target/larky-linux "runlarky/target/larky-${VERSION}-linux"
 
       - name: Upload to Release
         run: |
           # Check if a release exists for this tag
-          if gh release view ${{ github.ref_name }} &>/dev/null; then
+          if gh release view "$GITHUB_REF_NAME" &>/dev/null; then
             echo "Release exists, uploading artifact..."
-            gh release upload ${{ github.ref_name }} dist/pylarky-*.whl --clobber
-            gh release upload ${{ github.ref_name }} runlarky/target/larky-*-linux --clobber
+            gh release upload "$GITHUB_REF_NAME" dist/pylarky-*.whl --clobber
+            gh release upload "$GITHUB_REF_NAME" runlarky/target/larky-*-linux --clobber
           else
-            echo "No release found for tag ${{ github.ref_name }}"
+            echo "No release found for tag $GITHUB_REF_NAME"
           fi
         env:
+          GH_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
