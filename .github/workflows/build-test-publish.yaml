@@ -122,7 +122,7 @@ jobs:
     permissions:
       contents: write
     needs: [build, build-py]
-    if: ${{ github.ref_type == 'tag' }}
+    if: github.repository == 'verygoodsecurity/starlarky' && github.ref_type == 'tag'
     runs-on: ubuntu-latest
     steps:
       - name: Download java target directory
