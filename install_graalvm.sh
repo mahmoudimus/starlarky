@@ -24,10 +24,15 @@ else
 fi
 
 if [ ! -d "$GRAALVM_DIR" ]; then
-  echo "GraalVM exists in '$(pwd)'. Updating..."
+  echo "Installing GraalVM in '$GRAALVM_DIR'..."
   curl -o graalvm.tar.gz -J -L "$GRAALVM_URL"
   tar xfz graalvm.tar.gz
-  mv $GRAALVM_PACKAGE .graalvm
+  mv "$GRAALVM_PACKAGE" "$GRAALVM_DIR"
   rm graalvm.tar.gz
-  $GRAALVM_BIN/gu install native-image
+fi
+
+# GraalVM Community JDK 20.0.2 bundles Native Image. Avoid the retired gu catalog.
+if [ ! -x "$GRAALVM_BIN/native-image" ]; then
+  echo "Missing GraalVM executable: $GRAALVM_BIN/native-image" >&2
+  exit 1
 fi

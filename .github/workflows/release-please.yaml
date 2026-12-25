@@ -6,6 +6,9 @@ on:
     branches:
       - master
 
+# Release Please authenticates with the GitHub App token.
+permissions: {}
+
 jobs:
   release-please:
     runs-on: ubuntu-latest
